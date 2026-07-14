@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Role assignment wheel — 16 players</title>
+<style>
+  :root {
+    --bg: #12130f;
+    --surface: #1b1c17;
+    --surface-2: #232420;
+    --border: rgba(255,255,255,0.08);
+    --border-strong: rgba(255,255,255,0.18);
+    --text: #ece9df;
+    --text-secondary: #a5a293;
+    --text-muted: #706d61;
+    --amber: #eda100;
+    --wolf: #e24b4a;
+    --fool: #eda100;
+    --solo: #d4537e;
+    --village: #5dcaa5;
+    --villager: #97c459;
+    --talisman: #4a3aa7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 3rem 1.5rem 5rem; }
+  .eyebrow {
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin: 0 0 0.6rem;
+  }
+  h1 { font-size: 28px; font-weight: 600; margin: 0 0 0.75rem; }
+  .lede { font-size: 15px; color: var(--text-secondary); margin: 0 0 2rem; max-width: 62ch; }
+
+  .controls {
+    display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 1.25rem 1.5rem; margin-bottom: 1.5rem;
+  }
+  .controls .slider-group { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 220px; }
+  .controls label { font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
+  .controls input[type=range] {
+    flex: 1; -webkit-appearance: none; height: 3px; background: var(--border-strong);
+    border-radius: 2px; outline: none;
+  }
+  .controls input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--text); cursor: pointer;
+  }
+  .controls .val { font-size: 14px; font-weight: 600; min-width: 40px; text-align: right; }
+  button {
+    font-family: inherit; font-size: 14px; font-weight: 600; color: var(--text);
+    background: var(--surface-2); border: 1px solid var(--border-strong);
+    border-radius: 10px; padding: 0.65rem 1.25rem; cursor: pointer;
+  }
+  button:hover:not(:disabled) { background: #2a2b25; }
+  button:disabled { opacity: 0.4; cursor: default; }
+
+  .stats-row { display: flex; gap: 12px; margin-bottom: 1.5rem; }
+  .stat-chip {
+    flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 0.9rem 1.1rem;
+  }
+  .stat-chip .n { font-size: 24px; font-weight: 600; }
+  .stat-chip .l { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+
+  .section-title {
+    font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--text-muted); margin: 1.75rem 0 0.9rem;
+  }
+  .grid { display: flex; flex-wrap: wrap; gap: 10px; }
+
+  .chip {
+    width: 88px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 10px 6px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--surface); transition: border-color 0.3s, background 0.3s;
+  }
+  .chip.active { border-color: var(--amber); background: #2a2408; }
+  .chip.talisman-user { border-color: rgba(74,58,167,0.5); }
+  .avatar {
+    width: 46px; height: 46px; border-radius: 12px; background: var(--surface-2);
+    display: flex; align-items: center; justify-content: center; position: relative;
+    border: 2px solid var(--border-strong); transition: background 0.4s, border-color 0.4s;
+  }
+  .avatar::before {
+    content: ''; position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+    width: 2px; height: 6px; background: var(--border-strong);
+  }
+  .avatar .eyes { display: flex; gap: 6px; }
+  .avatar .eye { width: 5px; height: 5px; border-radius: 50%; background: #fff; }
+  .chip .pid { font-size: 11px; color: var(--text-muted); }
+  .chip .role-label { font-size: 11px; font-weight: 600; text-align: center; min-height: 14px; }
+  .chip .target-tag {
+    font-size: 9.5px; color: var(--talisman); background: rgba(74,58,167,0.15);
+    padding: 1px 6px; border-radius: 6px; text-align: center; line-height: 1.4;
+    cursor: pointer; border: 1px solid transparent;
+  }
+  .chip .target-tag:hover { border-color: var(--talisman); }
+
+  .talisman-editor {
+    position: fixed; z-index: 50; width: 300px; background: var(--surface-2);
+    border: 1px solid var(--border-strong); border-radius: 12px; padding: 14px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+  .talisman-editor .te-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 12px; color: var(--text-secondary); }
+  .talisman-editor .te-role-list {
+    max-height: 380px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px;
+  }
+  .te-role-row { border-radius: 6px; padding: 3px 4px; }
+  .te-role-row:hover { background: var(--surface); }
+  .te-checkbox-row {
+    display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text);
+    padding: 3px 0; cursor: pointer;
+  }
+  .te-checkbox-row input[type=checkbox] { accent-color: var(--talisman); width: 14px; height: 14px; flex-shrink: 0; }
+  .te-role-slider {
+    display: flex; align-items: center; gap: 8px; padding: 2px 0 6px 22px;
+  }
+  .te-role-slider .te-role-val { font-size: 11px; min-width: 40px; text-align: right; color: var(--text-secondary); flex-shrink: 0; }
+  .talisman-editor input[type=range] {
+    -webkit-appearance: none; height: 3px; background: var(--border-strong); border-radius: 2px; outline: none; flex: 1;
+  }
+  .talisman-editor input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 15px; height: 15px; border-radius: 50%; background: var(--text); cursor: pointer;
+  }
+  .talisman-editor button {
+    width: 100%; background: var(--talisman); border: none; color: #fff;
+  }
+
+  .wheel-panel {
+    display: flex; gap: 2rem; align-items: center; flex-wrap: wrap;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 1.75rem; margin-top: 1.75rem;
+  }
+  .wheel-wrap { position: relative; width: 280px; height: 280px; flex-shrink: 0; }
+  .pointer {
+    position: absolute; top: -4px; left: 50%; transform: translateX(-50%);
+    width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent;
+    border-top: 15px solid var(--text); z-index: 2;
+  }
+  .wheel {
+    display: block; width: 100%; height: 100%; border-radius: 50%; border: 4px solid var(--border-strong);
+    transition: transform 2.3s cubic-bezier(0.14, 0.72, 0.22, 1);
+    background: var(--surface-2); overflow: hidden;
+  }
+  .turn-info { flex: 1; min-width: 220px; }
+  .turn-caption { font-size: 15px; font-weight: 600; margin: 0 0 0.5rem; min-height: 20px; }
+  .turn-sub { font-size: 13px; color: var(--text-secondary); margin: 0 0 1rem; min-height: 18px; }
+  .legend { display: flex; flex-direction: column; gap: 4px; font-size: 12px; max-height: 150px; overflow-y: auto; }
+  .legend .row { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); }
+  .legend .swatch { width: 9px; height: 9px; border-radius: 3px; flex-shrink: 0; }
+  .legend .pct { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+
+  .log-panel {
+    margin-top: 1.75rem; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 1.25rem 1.5rem; max-height: 220px; overflow-y: auto;
+  }
+  .log-entry { font-size: 13px; color: var(--text-secondary); padding: 4px 0; border-bottom: 1px solid var(--border); }
+  .log-entry:last-child { border-bottom: none; }
+  .log-entry .boost-tag { color: var(--talisman); font-weight: 600; }
+  .log-entry .miss-tag { color: var(--text-muted); }
+
+  .summary {
+    margin-top: 1.75rem; display: none; gap: 12px; grid-template-columns: 1fr 1fr;
+  }
+  .summary.show { display: grid; }
+  .summary .box {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.25rem;
+  }
+  .summary .box .n { font-size: 30px; font-weight: 600; }
+  .summary .box .l { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+  .batch-panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 1.25rem 1.5rem; margin-top: 1.75rem;
+  }
+  .batch-controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .batch-controls label { font-size: 13px; color: var(--text-secondary); }
+  .batch-note { font-size: 12px; color: var(--text-muted); margin: 0.75rem 0 0; }
+  input[type=number] {
+    font-family: inherit; font-size: 13px; color: var(--text); background: var(--surface-2);
+    border: 1px solid var(--border-strong); border-radius: 8px; padding: 6px 8px; width: 90px;
+  }
+
+  .results-panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 1.25rem 1.5rem; margin-top: 1.75rem;
+  }
+  .results-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+  .table-scroll { overflow-x: auto; }
+  .advanced-runs-scroll { max-height: 320px; overflow-y: auto; }
+  #results-table, #advanced-results-table, #advanced-runs-table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+  #results-table th, #results-table td, #advanced-results-table th, #advanced-results-table td, #advanced-runs-table th, #advanced-runs-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: right; }
+  #results-table th:first-child, #results-table td:first-child, #advanced-results-table th:first-child, #advanced-results-table td:first-child, #advanced-runs-table th:first-child, #advanced-runs-table td:first-child { text-align: left; }
+  #results-table thead th, #advanced-results-table thead th, #advanced-runs-table thead th {
+    color: var(--text-muted); font-weight: 600; text-transform: uppercase;
+    font-size: 10.5px; letter-spacing: 0.04em;
+  }
+  #advanced-runs-table thead th { position: sticky; top: 0; background: var(--surface); }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2rem; align-items: start; }
+  .col { display: flex; flex-direction: column; }
+  .col > *:first-child { margin-top: 0; }
+  .top-section { margin-bottom: 0.5rem; }
+  @media (max-width: 820px) {
+    .two-col { grid-template-columns: 1fr; gap: 0; }
+  }
+
+  .batch-section { margin-top: 2.5rem; }
+  .section-heading { font-size: 22px; font-weight: 500; margin: 0 0 1rem; }
+
+  .advanced-toggle-row { margin-top: 1.25rem; }
+  #advancedToggleBtn { background: transparent; border: none; color: var(--text-secondary); font-size: 13px; padding: 4px 0; }
+  #advancedToggleBtn:hover { color: var(--text); background: transparent; }
+  .advanced-panel {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 1.25rem 1.5rem; margin-top: 0.75rem;
+  }
+  .config-rows { display: flex; flex-direction: column; gap: 10px; margin: 1rem 0; }
+  .config-row {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 0.6rem 0.9rem;
+  }
+  .config-row label { font-size: 12.5px; color: var(--text-secondary); }
+  .config-row input[type=number] { width: 80px; }
+  .config-row .cfg-remove {
+    margin-left: auto; width: 28px; height: 28px; padding: 0; line-height: 1;
+    border-radius: 50%; font-size: 15px;
+  }
+  .config-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top-section">
+    <p class="eyebrow">Role assignment simulation</p>
+    <h1>16 players, one wheel per turn</h1>
+    <p class="lede">Players with no talisman are assigned first, using a plain uniform roll. Talisman users go afterward — their target role gets extra weight on the wheel only if it's still available; if someone already took it, they roll like everyone else.</p>
+
+    <div class="controls">
+      <div class="slider-group">
+        <label for="talismanCount">Using talismans</label>
+        <input type="range" id="talismanCount" min="0" max="16" value="8" step="1">
+        <span class="val" id="talismanCount-val">8</span>
+      </div>
+      <button id="startBtn">Start assignment</button>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-chip"><div class="n" id="nonuser-count">8</div><div class="l">No talisman — assigned first</div></div>
+      <div class="stat-chip"><div class="n" id="user-count">8</div><div class="l">Talisman active — assigned after</div></div>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="col col-left">
+      <p class="section-title">No talisman — assigned first</p>
+      <div class="grid" id="nonuser-grid"></div>
+
+      <p class="section-title">Talisman active — assigned after</p>
+      <div class="grid" id="user-grid"></div>
+    </div>
+
+    <div class="col col-right">
+      <div class="wheel-panel">
+        <div class="wheel-wrap">
+          <div class="pointer"></div>
+          <svg class="wheel" id="wheel" viewBox="0 0 200 200"></svg>
+        </div>
+        <div class="turn-info">
+          <p class="turn-caption" id="turn-caption">Ready — click start assignment</p>
+          <p class="turn-sub" id="turn-sub"></p>
+          <div class="legend" id="legend"></div>
+        </div>
+      </div>
+
+      <div class="log-panel" id="log-panel">
+        <p style="font-size:12px; color:var(--text-muted); margin:0 0 8px; text-transform:uppercase; letter-spacing:0.05em;">Assignment log</p>
+        <div id="log"></div>
+      </div>
+
+      <div class="summary" id="summary">
+        <div class="box"><div class="n" id="sum-nonuser">–</div><div class="l">of no-talisman players got Wolf or Solo</div><div class="l" id="sum-nonuser-baseline" style="margin-top:6px;"></div></div>
+        <div class="box"><div class="n" id="sum-user">–</div><div class="l">of talisman users got Wolf or Solo</div><div class="l" id="sum-user-baseline" style="margin-top:6px;"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="batch-section">
+    <p class="section-heading">Batch simulations</p>
+    <div class="batch-panel">
+      <div class="batch-controls">
+        <label for="batchN">Simulations per batch</label>
+        <input type="number" id="batchN" min="10" max="5000" step="10" value="500">
+        <button id="batchBtn">Run batch</button>
+      </div>
+      <p class="batch-note">Runs the current lobby, exactly as configured, through many instant games (no animation) and adds them to the running summary below. Click it again to pile on more simulations without losing the earlier ones. Clicking "Run again" keeps the summary going, but moving the talisman-count slider or editing a specific player's talisman targets/effectiveness starts a fresh summary.</p>
+    </div>
+
+    <div class="results-panel" id="results-panel" style="display:none;">
+      <div class="results-header">
+        <p class="section-title" style="margin:0;">Batch summary</p>
+        <button id="downloadPdfBtn">Download PDF</button>
+      </div>
+      <div class="table-scroll">
+        <table id="results-table">
+          <thead>
+            <tr>
+              <th>Simulations total</th><th>Non-talisman users</th><th>Talisman users</th>
+              <th>Baseline %</th><th>Non-user Wolf/Solo %</th><th>Talisman-user Wolf/Solo %</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td id="sumr-trials">0</td>
+              <td id="sumr-nonusers">0</td>
+              <td id="sumr-users">0</td>
+              <td id="sumr-baseline">–</td>
+              <td id="sumr-nonuser-pct">–</td>
+              <td id="sumr-user-pct">–</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="advanced-toggle-row">
+      <button id="advancedToggleBtn" type="button">Advanced: compare configurations ▾</button>
+    </div>
+
+    <div class="advanced-panel" id="advanced-panel" style="display:none;">
+      <p class="batch-note">Define several talisman-user counts to test side by side, each with its own number of simulations. Every single simulation reshuffles a brand-new random lobby matching that row's count, with fresh random targets and effectiveness, so each row reflects the general effect of that many talisman users rather than one specific hand-picked setup.</p>
+      <div class="config-rows" id="config-rows"></div>
+      <div class="config-actions">
+        <button id="addConfigBtn" type="button">+ Add configuration</button>
+        <button id="runAdvancedBtn" type="button">Run all configurations</button>
+      </div>
+
+      <div class="results-panel" id="advanced-results-panel" style="display:none;">
+        <div class="results-header">
+          <p class="section-title" style="margin:0;">Configuration comparison</p>
+          <button id="downloadAdvancedPdfBtn">Download PDF</button>
+        </div>
+        <div class="table-scroll">
+          <table id="advanced-results-table">
+            <thead>
+              <tr>
+                <th>Talisman users</th><th>Non-users</th><th>Simulations</th>
+                <th>Baseline %</th><th>Non-user Wolf/Solo %</th><th>Talisman-user Wolf/Solo %</th>
+              </tr>
+            </thead>
+            <tbody id="advanced-results-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="results-panel" id="advanced-runs-panel" style="display:none;">
+        <div class="results-header">
+          <p class="section-title" style="margin:0;">Every individual run</p>
+        </div>
+        <div class="table-scroll advanced-runs-scroll">
+          <table id="advanced-runs-table">
+            <thead>
+              <tr><th>Talisman users</th><th>Game #</th><th>Non-user Wolf/Solo</th><th>Talisman-user Wolf/Solo</th></tr>
+            </thead>
+            <tbody id="advanced-runs-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="talisman-editor" id="talisman-editor" style="display:none;">
+  <div class="te-row">
+    <label>Target roles &amp; effectiveness</label>
+    <div class="te-role-list" id="te-role-list"></div>
+  </div>
+  <button id="te-done">Done</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script>
+const ROLES = [
+  { name: 'Cursed', count: 1, team: 'village', color: '#5dcaa5' },
+  { name: 'Medium', count: 1, team: 'village', color: '#5dcaa5' },
+  { name: 'Witch', count: 1, team: 'village', color: '#5dcaa5' },
+  { name: 'Shadow Wolf', count: 1, team: 'wolf', color: '#e24b4a' },
+  { name: 'Soulbinder', count: 1, team: 'village', color: '#5dcaa5' },
+  { name: 'Alpha Werewolf', count: 1, team: 'wolf', color: '#e24b4a' },
+  { name: 'Aura Seer', count: 1, team: 'village', color: '#5dcaa5' },
+  { name: 'Fool', count: 1, team: 'solo', color: '#eda100' },
+  { name: 'Bodyguard', count: 1, team: 'village', color: '#5dcaa5' },
+  { name: 'Vigilante', count: 1, team: 'village', color: '#5dcaa5' },
+  { name: 'Junior Werewolf', count: 1, team: 'wolf', color: '#e24b4a' },
+  { name: 'Detective', count: 1, team: 'village', color: '#5dcaa5' },
+  { name: 'Serial Killer', count: 1, team: 'solo', color: '#d4537e' },
+  { name: 'Beast Hunter', count: 1, team: 'village', color: '#5dcaa5' },
+  { name: 'Wolf Seer', count: 1, team: 'wolf', color: '#e24b4a' },
+  { name: 'Mayor', count: 1, team: 'village', color: '#5dcaa5' }
+];
+const ROLE_NAMES = ROLES.map(r => r.name);
+
+let players = [];
+let roleCounts = {};
+let queue = [];
+let currentIndex = 0;
+let rotationDeg = 0;
+let running = false;
+
+const talismanCountEl = document.getElementById('talismanCount');
+const talismanCountVal = document.getElementById('talismanCount-val');
+const startBtn = document.getElementById('startBtn');
+const nonuserGrid = document.getElementById('nonuser-grid');
+const userGrid = document.getElementById('user-grid');
+const nonuserCount = document.getElementById('nonuser-count');
+const userCount = document.getElementById('user-count');
+const wheel = document.getElementById('wheel');
+const turnCaption = document.getElementById('turn-caption');
+const turnSub = document.getElementById('turn-sub');
+const legend = document.getElementById('legend');
+const log = document.getElementById('log');
+const summary = document.getElementById('summary');
+const sumNonuser = document.getElementById('sum-nonuser');
+const sumUser = document.getElementById('sum-user');
+const talismanEditor = document.getElementById('talisman-editor');
+const teRoleList = document.getElementById('te-role-list');
+const teDone = document.getElementById('te-done');
+let currentEdit = null;
+
+ROLE_NAMES.forEach(name => {
+  const row = document.createElement('div');
+  row.className = 'te-role-row';
+  row.dataset.role = name;
+  row.innerHTML = `
+    <label class="te-checkbox-row"><input type="checkbox" value="${name}"> ${name}</label>
+    <div class="te-role-slider" style="display:none;">
+      <input type="range" min="6.25" max="94.57" step="0.01" class="te-role-range">
+      <span class="te-role-val"></span>
+    </div>
+  `;
+  teRoleList.appendChild(row);
+});
+
+function randomEffectiveness() {
+  return Math.round((6.25 + Math.random() * (94.57 - 6.25)) * 10) / 10;
+}
+
+function roleByName(name) { return ROLES.find(r => r.name === name); }
+
+function pickRandomTargets() {
+  const shuffled = [...ROLE_NAMES].sort(() => Math.random() - 0.5);
+  const n = Math.random() < 0.3 ? 2 : 1;
+  return shuffled.slice(0, n);
+}
+
+function resetBoardUI() {
+  roleCounts = {};
+  ROLES.forEach(r => roleCounts[r.name] = r.count);
+
+  const nonUsers = players.filter(p => !p.talisman);
+  const users = players.filter(p => p.talisman);
+  queue = [...nonUsers.map(p => p.id), ...users.map(p => p.id)];
+  currentIndex = 0;
+  rotationDeg = 0;
+  wheel.style.transition = 'none';
+  wheel.style.transform = 'rotate(0deg)';
+  wheel.innerHTML = '';
+  void wheel.offsetWidth;
+  wheel.style.transition = '';
+
+  nonuserCount.textContent = nonUsers.length;
+  userCount.textContent = users.length;
+
+  renderGrid(nonuserGrid, nonUsers);
+  renderGrid(userGrid, users);
+
+  turnCaption.textContent = 'Ready — click start assignment';
+  turnSub.textContent = '';
+  legend.innerHTML = '';
+  log.innerHTML = '';
+  summary.classList.remove('show');
+  startBtn.disabled = false;
+  startBtn.textContent = 'Start assignment';
+}
+
+function setup() {
+  const numUsers = Math.max(0, Math.min(16, parseInt(talismanCountEl.value)));
+  const order = Array.from({ length: 16 }, (_, i) => i);
+  order.sort(() => Math.random() - 0.5);
+  const userSet = new Set(order.slice(0, numUsers));
+
+  players = Array.from({ length: 16 }, (_, i) => {
+    const isUser = userSet.has(i);
+    const targets = isUser ? pickRandomTargets() : [];
+    const effectivenessMap = {};
+    targets.forEach(t => { effectivenessMap[t] = randomEffectiveness(); });
+    return {
+      id: i + 1,
+      talisman: isUser,
+      targets,
+      effectivenessMap,
+      assignedRole: null,
+      team: null
+    };
+  });
+
+  resetBoardUI();
+  resetBatchAggregate();
+}
+
+function rerunWithCurrentConfig() {
+  players.forEach(p => { p.assignedRole = null; p.team = null; });
+  resetBoardUI();
+}
+
+function renderGrid(container, list) {
+  container.innerHTML = '';
+  list.forEach(p => {
+    const chip = document.createElement('div');
+    chip.className = 'chip' + (p.talisman ? ' talisman-user' : '');
+    chip.id = 'chip-' + p.id;
+    chip.innerHTML = `
+      <div class="avatar" id="avatar-${p.id}"><div class="eyes"><div class="eye"></div><div class="eye"></div></div></div>
+      <div class="pid">#${p.id}</div>
+      <div class="role-label" id="role-${p.id}">—</div>
+      ${p.talisman ? `<div class="target-tag" data-player="${p.id}">${formatTargetsLabel(p)}</div>` : ''}
+    `;
+    container.appendChild(chip);
+  });
+}
+
+function formatTargetsLabel(p) {
+  if (!p.targets.length) return '→ no target set';
+  if (p.targets.length <= 2) {
+    return '→ ' + p.targets.map(t => `${t} (${(p.effectivenessMap[t] || 0).toFixed(1)}%)`).join(', ');
+  }
+  return `→ ${p.targets.length} roles selected`;
+}
+
+function openEditor(playerId, anchorEl) {
+  currentEdit = { playerId };
+  const player = players.find(p => p.id === playerId);
+  teRoleList.querySelectorAll('.te-role-row').forEach(row => {
+    const role = row.dataset.role;
+    const checkbox = row.querySelector('input[type=checkbox]');
+    const sliderWrap = row.querySelector('.te-role-slider');
+    const range = row.querySelector('.te-role-range');
+    const val = row.querySelector('.te-role-val');
+    const isTarget = player.targets.includes(role);
+    checkbox.checked = isTarget;
+    if (isTarget) {
+      const eff = player.effectivenessMap[role] ?? randomEffectiveness();
+      player.effectivenessMap[role] = eff;
+      range.value = eff;
+      val.textContent = eff.toFixed(1) + '%';
+      sliderWrap.style.display = 'flex';
+    } else {
+      sliderWrap.style.display = 'none';
+    }
+  });
+
+  const rect = anchorEl.getBoundingClientRect();
+  let left = rect.left;
+  let top = rect.bottom + 6;
+  const maxLeft = window.innerWidth - 316;
+  if (left > maxLeft) left = Math.max(8, maxLeft);
+  const maxTop = window.innerHeight - 460;
+  if (top > maxTop) top = Math.max(8, rect.top - 440);
+  talismanEditor.style.left = left + 'px';
+  talismanEditor.style.top = top + 'px';
+  talismanEditor.style.display = 'block';
+}
+
+function closeEditor() {
+  talismanEditor.style.display = 'none';
+  currentEdit = null;
+}
+
+function refreshTag(playerId) {
+  const player = players.find(p => p.id === playerId);
+  const tag = document.querySelector(`.target-tag[data-player="${playerId}"]`);
+  if (tag) tag.textContent = formatTargetsLabel(player);
+}
+
+teRoleList.addEventListener('change', (e) => {
+  if (!currentEdit || e.target.type !== 'checkbox') return;
+  const player = players.find(p => p.id === currentEdit.playerId);
+  const row = e.target.closest('.te-role-row');
+  const role = row.dataset.role;
+  const sliderWrap = row.querySelector('.te-role-slider');
+  const range = row.querySelector('.te-role-range');
+  const val = row.querySelector('.te-role-val');
+  if (e.target.checked) {
+    if (!player.targets.includes(role)) player.targets.push(role);
+    const eff = player.effectivenessMap[role] ?? randomEffectiveness();
+    player.effectivenessMap[role] = eff;
+    range.value = eff;
+    val.textContent = eff.toFixed(1) + '%';
+    sliderWrap.style.display = 'flex';
+  } else {
+    player.targets = player.targets.filter(t => t !== role);
+    sliderWrap.style.display = 'none';
+  }
+  refreshTag(currentEdit.playerId);
+  resetBatchAggregate();
+});
+
+teRoleList.addEventListener('input', (e) => {
+  if (!currentEdit || !e.target.classList.contains('te-role-range')) return;
+  const player = players.find(p => p.id === currentEdit.playerId);
+  const row = e.target.closest('.te-role-row');
+  const role = row.dataset.role;
+  const val = parseFloat(e.target.value);
+  player.effectivenessMap[role] = val;
+  row.querySelector('.te-role-val').textContent = val.toFixed(1) + '%';
+  refreshTag(currentEdit.playerId);
+  resetBatchAggregate();
+});
+
+teDone.addEventListener('click', closeEditor);
+
+document.addEventListener('click', (e) => {
+  if (talismanEditor.style.display === 'none') return;
+  if (talismanEditor.contains(e.target)) return;
+  if (e.target.closest('.target-tag')) return;
+  closeEditor();
+});
+
+[nonuserGrid, userGrid].forEach(grid => {
+  grid.addEventListener('click', (e) => {
+    if (running) return;
+    const tag = e.target.closest('.target-tag');
+    if (!tag) return;
+    e.stopPropagation();
+    openEditor(parseInt(tag.dataset.player), tag);
+  });
+});
+
+function startAssignment() {
+  closeEditor();
+  running = true;
+  startBtn.disabled = true;
+  talismanCountEl.disabled = true;
+  runNextTurn();
+}
+
+function angleToPoint(cx, cy, r, angleDeg) {
+  const rad = angleDeg * Math.PI / 180;
+  return { x: cx + r * Math.sin(rad), y: cy - r * Math.cos(rad) };
+}
+
+function slicePath(cx, cy, r, startDeg, endDeg) {
+  const p1 = angleToPoint(cx, cy, r, startDeg);
+  const p2 = angleToPoint(cx, cy, r, endDeg);
+  const largeArc = (endDeg - startDeg) > 180 ? 1 : 0;
+  return `M ${cx} ${cy} L ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)} Z`;
+}
+
+function drawWheelSlices(withRanges, total) {
+  const cx = 100, cy = 100, r = 98, labelR = 80;
+  let svg = '';
+  withRanges.forEach(seg => {
+    const startDeg = seg.start / total * 360;
+    const endDeg = seg.end / total * 360;
+    svg += `<path d="${slicePath(cx, cy, r, startDeg, endDeg)}" fill="${seg.color}" stroke="var(--surface-2)" stroke-width="1" />`;
+    const span = endDeg - startDeg;
+    if (span > 9) {
+      const midDeg = (startDeg + endDeg) / 2;
+      const pt = angleToPoint(cx, cy, labelR, midDeg);
+      let rot = midDeg - 90;
+      const norm = ((rot % 360) + 360) % 360;
+      if (norm > 90 && norm < 270) rot += 180;
+      const fontSize = span > 40 ? 9 : 7.5;
+      svg += `<text x="${pt.x.toFixed(2)}" y="${pt.y.toFixed(2)}" transform="rotate(${rot.toFixed(2)} ${pt.x.toFixed(2)} ${pt.y.toFixed(2)})" text-anchor="middle" dominant-baseline="central" font-size="${fontSize}" font-family="inherit" fill="#fff" stroke="rgba(0,0,0,0.35)" stroke-width="0.5" paint-order="stroke">${seg.name}</text>`;
+    }
+  });
+  wheel.innerHTML = svg;
+}
+
+function computeWeights(player, counts) {
+  const available = ROLES.filter(r => counts[r.name] > 0);
+
+  const targetWeights = {};
+  let usedFraction = 0;
+  if (player.talisman && player.targets.length) {
+    player.targets.forEach(t => {
+      if (counts[t] > 0) {
+        const frac = (player.effectivenessMap[t] || 0) / 100;
+        targetWeights[t] = frac;
+        usedFraction += frac;
+      }
+    });
+  }
+  const targetedNames = Object.keys(targetWeights);
+  const otherAvailable = available.filter(r => !targetedNames.includes(r.name));
+  const otherCountSum = otherAvailable.reduce((s, r) => s + r.count, 0);
+  const remainingFraction = Math.max(0, 1 - usedFraction);
+
+  let acc = 0;
+  const withRanges = available.map(r => {
+    let w;
+    const boosted = targetedNames.includes(r.name);
+    if (boosted) {
+      w = targetWeights[r.name];
+    } else if (player.talisman) {
+      w = otherCountSum > 0 ? (r.count / otherCountSum) * remainingFraction : 0;
+    } else {
+      w = r.count;
+    }
+    const start = acc;
+    acc += w;
+    return { ...r, weight: w, boosted, start, end: acc };
+  });
+  return { withRanges, total: acc };
+}
+
+function runNextTurn() {
+  if (currentIndex >= queue.length) { finish(); return; }
+  const player = players.find(p => p.id === queue[currentIndex]);
+  document.querySelectorAll('.chip.active').forEach(c => c.classList.remove('active'));
+  document.getElementById('chip-' + player.id).classList.add('active');
+
+  const { withRanges, total } = computeWeights(player, roleCounts);
+
+  legend.innerHTML = withRanges.map(r => `
+    <div class="row">
+      <div class="swatch" style="background:${r.color}"></div>
+      <span>${r.name}${r.boosted ? ' (boosted)' : ''}</span>
+      <span class="pct">${(r.weight / total * 100).toFixed(0)}%</span>
+    </div>
+  `).join('');
+
+  drawWheelSlices(withRanges, total);
+
+  const r = Math.random() * total;
+  const winner = withRanges.find(w => r >= w.start && r < w.end) || withRanges[withRanges.length - 1];
+
+  const targetTalismanText = player.talisman
+    ? (player.targets.length ? `talisman: ${player.targets.map(t => `${t} (${(player.effectivenessMap[t] || 0).toFixed(1)}%)`).join(', ')}` : 'talisman: no target set')
+    : 'no talisman';
+  turnCaption.textContent = `Player #${player.id} — rolling…`;
+  turnSub.textContent = targetTalismanText;
+
+  const slack = 0.2;
+  const landingFraction = (winner.start + (slack + Math.random() * (1 - 2 * slack)) * (winner.end - winner.start)) / total;
+  const landingDeg = landingFraction * 360;
+  const targetMod = (360 - landingDeg + 360) % 360;
+  const currentMod = ((rotationDeg % 360) + 360) % 360;
+  const deltaForward = (targetMod - currentMod + 360) % 360;
+  const spins = 4;
+  rotationDeg = rotationDeg + spins * 360 + deltaForward;
+  wheel.style.transform = `rotate(${rotationDeg}deg)`;
+
+  const onDone = () => {
+    wheel.removeEventListener('transitionend', onDone);
+    roleCounts[winner.name] -= 1;
+    player.assignedRole = winner.name;
+    player.team = winner.team;
+
+    const avatar = document.getElementById('avatar-' + player.id);
+    avatar.style.background = winner.color;
+    avatar.style.borderColor = winner.color;
+    document.getElementById('role-' + player.id).textContent = winner.name;
+
+    let statusTag = '';
+    if (player.talisman) {
+      if (winner.boosted) {
+        statusTag = '<span class="boost-tag"> — talisman applied</span>';
+      } else if (player.targets.some(t => t !== winner.name && roleCounts[t] > 0)) {
+        statusTag = '<span class="miss-tag"> — talisman active, missed this roll</span>';
+      } else {
+        statusTag = '<span class="miss-tag"> — target unavailable, rolled normally</span>';
+      }
+    }
+    const entry = document.createElement('div');
+    entry.className = 'log-entry';
+    entry.innerHTML = `#${player.id} (${player.talisman ? 'talisman' : 'no talisman'}) &rarr; <strong>${winner.name}</strong>${statusTag}`;
+    log.insertBefore(entry, log.firstChild);
+    log.scrollTop = 0;
+
+    turnCaption.textContent = `Player #${player.id} → ${winner.name}`;
+    turnSub.textContent = targetTalismanText;
+
+    currentIndex++;
+    if (running) setTimeout(runNextTurn, 650);
+  };
+  wheel.addEventListener('transitionend', onDone, { once: true });
+}
+
+function finish() {
+  running = false;
+  startBtn.disabled = false;
+  startBtn.textContent = 'Run again';
+  talismanCountEl.disabled = false;
+  turnCaption.textContent = 'All 16 players assigned';
+  turnSub.textContent = '';
+
+  const overflow = t => ['wolf', 'solo'].includes(t);
+  const nonUsers = players.filter(p => !p.talisman);
+  const users = players.filter(p => p.talisman);
+  const nonUserHit = nonUsers.filter(p => overflow(p.team)).length;
+  const userHit = users.filter(p => overflow(p.team)).length;
+
+  const wolfSoloTotal = ROLES.filter(r => r.team === 'wolf' || r.team === 'solo').reduce((s, r) => s + r.count, 0);
+  const baselinePct = (wolfSoloTotal / 16 * 100).toFixed(1);
+
+  sumNonuser.textContent = nonUsers.length ? `${nonUserHit}/${nonUsers.length} (${Math.round(nonUserHit / nonUsers.length * 100)}%)` : 'n/a';
+  sumUser.textContent = users.length ? `${userHit}/${users.length} (${Math.round(userHit / users.length * 100)}%)` : 'n/a';
+  document.getElementById('sum-nonuser-baseline').textContent = `${wolfSoloTotal}/16 (${baselinePct}%) expected in a game where no talismans are in play`;
+  document.getElementById('sum-user-baseline').textContent = `${wolfSoloTotal}/16 (${baselinePct}%) expected in a game where no talismans are in play`;
+  summary.classList.add('show');
+}
+
+const batchNEl = document.getElementById('batchN');
+const batchBtn = document.getElementById('batchBtn');
+const resultsPanel = document.getElementById('results-panel');
+const downloadPdfBtn = document.getElementById('downloadPdfBtn');
+const wolfSoloTotal = ROLES.filter(r => r.team === 'wolf' || r.team === 'solo').reduce((s, r) => s + r.count, 0);
+const baselineRatePct = wolfSoloTotal / 16 * 100;
+let batchAgg = null;
+let gameLogs = [];
+
+function resetBatchAggregate() {
+  batchAgg = null;
+  gameLogs = [];
+  resultsPanel.style.display = 'none';
+}
+
+function runBatchTrials(n) {
+  const nonUsers = players.filter(p => !p.talisman);
+  const users = players.filter(p => p.talisman);
+  const orderIds = [...nonUsers.map(p => p.id), ...users.map(p => p.id)];
+  const overflow = t => t === 'wolf' || t === 'solo';
+
+  if (!batchAgg) {
+    batchAgg = { totalTrials: 0, nonUserSlots: 0, userSlots: 0, nonUserHits: 0, userHits: 0, lastNonUserCount: 0, lastUserCount: 0 };
+  }
+
+  for (let t = 0; t < n; t++) {
+    const localCounts = {};
+    ROLES.forEach(r => localCounts[r.name] = r.count);
+    let gameNonUserHits = 0, gameUserHits = 0;
+    for (const pid of orderIds) {
+      const player = players.find(p => p.id === pid);
+      const { withRanges, total } = computeWeights(player, localCounts);
+      const r = Math.random() * total;
+      const winner = withRanges.find(w => r >= w.start && r < w.end) || withRanges[withRanges.length - 1];
+      localCounts[winner.name] -= 1;
+      const hit = overflow(winner.team);
+      if (!player.talisman && hit) { batchAgg.nonUserHits++; gameNonUserHits++; }
+      if (player.talisman && hit) { batchAgg.userHits++; gameUserHits++; }
+    }
+    gameLogs.push({
+      game: gameLogs.length + 1,
+      nonUserHits: gameNonUserHits,
+      nonUserCount: nonUsers.length,
+      userHits: gameUserHits,
+      userCount: users.length
+    });
+  }
+  batchAgg.totalTrials += n;
+  batchAgg.nonUserSlots += nonUsers.length * n;
+  batchAgg.userSlots += users.length * n;
+  batchAgg.lastNonUserCount = nonUsers.length;
+  batchAgg.lastUserCount = users.length;
+
+  renderSummary();
+}
+
+function deviationColor(value, baseline, maxDev) {
+  maxDev = maxDev || 25;
+  const diff = Math.min(Math.abs(value - baseline), maxDev);
+  const t = diff / maxDev;
+  const hue = 120 * (1 - t);
+  return `hsl(${hue.toFixed(0)}, 70%, 55%)`;
+}
+
+function renderSummary() {
+  const nonUserPct = batchAgg.nonUserSlots ? batchAgg.nonUserHits / batchAgg.nonUserSlots * 100 : 0;
+  const userPct = batchAgg.userSlots ? batchAgg.userHits / batchAgg.userSlots * 100 : 0;
+
+  document.getElementById('sumr-trials').textContent = batchAgg.totalTrials;
+  document.getElementById('sumr-nonusers').textContent = batchAgg.lastNonUserCount;
+  document.getElementById('sumr-users').textContent = batchAgg.lastUserCount;
+  document.getElementById('sumr-baseline').textContent = baselineRatePct.toFixed(1) + '%';
+
+  const nonUserCell = document.getElementById('sumr-nonuser-pct');
+  nonUserCell.textContent = nonUserPct.toFixed(1) + '%';
+  nonUserCell.style.color = deviationColor(nonUserPct, baselineRatePct);
+
+  const userCell = document.getElementById('sumr-user-pct');
+  userCell.textContent = userPct.toFixed(1) + '%';
+  userCell.style.color = deviationColor(userPct, baselineRatePct);
+
+  resultsPanel.style.display = 'block';
+}
+
+function downloadResultsPdf() {
+  if (!batchAgg || !batchAgg.totalTrials) return;
+  const nonUserPct = batchAgg.nonUserSlots ? batchAgg.nonUserHits / batchAgg.nonUserSlots * 100 : 0;
+  const userPct = batchAgg.userSlots ? batchAgg.userHits / batchAgg.userSlots * 100 : 0;
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape' });
+  doc.setFontSize(14);
+  doc.text('Talisman fairness — batch simulation summary', 14, 16);
+  doc.setFontSize(9);
+  doc.text('Baseline: percentage of Wolf/Solo roles expected in a game with no talismans in play (6 of 16 roles = 37.5%). Non-user/talisman-user counts reflect the most recent batch run.', 14, 22);
+  doc.autoTable({
+    startY: 28,
+    head: [['Number of simulations total', '# of non-talisman users', '# of talisman users', 'Baseline %', '% non-user wolf/solo', '% talisman-user wolf/solo']],
+    body: [[
+      batchAgg.totalTrials,
+      batchAgg.lastNonUserCount,
+      batchAgg.lastUserCount,
+      baselineRatePct.toFixed(1) + '%',
+      nonUserPct.toFixed(1) + '%',
+      userPct.toFixed(1) + '%'
+    ]],
+    styles: { fontSize: 10 },
+    headStyles: { fillColor: [74, 58, 167] }
+  });
+
+  const secondTableY = doc.lastAutoTable.finalY + 12;
+  doc.setFontSize(11);
+  doc.text('Every individual simulation run', 14, secondTableY);
+  doc.autoTable({
+    startY: secondTableY + 4,
+    head: [['Game #', 'Non-user Wolf/Solo', 'Talisman-user Wolf/Solo']],
+    body: gameLogs.map(g => [
+      g.game,
+      `${g.nonUserHits}/${g.nonUserCount} (${g.nonUserCount ? Math.round(g.nonUserHits / g.nonUserCount * 100) : 0}%)`,
+      `${g.userHits}/${g.userCount} (${g.userCount ? Math.round(g.userHits / g.userCount * 100) : 0}%)`
+    ]),
+    styles: { fontSize: 8 },
+    headStyles: { fillColor: [74, 58, 167] }
+  });
+
+  doc.save('talisman-batch-summary.pdf');
+}
+
+batchBtn.addEventListener('click', () => {
+  if (running) return;
+  const n = Math.max(1, Math.min(5000, parseInt(batchNEl.value) || 500));
+  runBatchTrials(n);
+});
+downloadPdfBtn.addEventListener('click', downloadResultsPdf);
+
+const advancedToggleBtn = document.getElementById('advancedToggleBtn');
+const advancedPanel = document.getElementById('advanced-panel');
+const configRows = document.getElementById('config-rows');
+const addConfigBtn = document.getElementById('addConfigBtn');
+const runAdvancedBtn = document.getElementById('runAdvancedBtn');
+const advancedResultsPanel = document.getElementById('advanced-results-panel');
+const advancedResultsTbody = document.getElementById('advanced-results-tbody');
+const downloadAdvancedPdfBtn = document.getElementById('downloadAdvancedPdfBtn');
+const advancedRunsPanel = document.getElementById('advanced-runs-panel');
+const advancedRunsTbody = document.getElementById('advanced-runs-tbody');
+let advancedResults = [];
+let advancedGameLogs = [];
+
+function addConfigRow(users, sims) {
+  const row = document.createElement('div');
+  row.className = 'config-row';
+  row.innerHTML = `
+    <label>Talisman users</label>
+    <input type="number" class="cfg-users" min="0" max="16" value="${users}">
+    <label>Simulations</label>
+    <input type="number" class="cfg-sims" min="10" max="5000" step="10" value="${sims}">
+    <button class="cfg-remove" type="button" aria-label="Remove configuration">×</button>
+  `;
+  configRows.appendChild(row);
+}
+
+advancedToggleBtn.addEventListener('click', () => {
+  advancedPanel.style.display = advancedPanel.style.display === 'none' ? 'block' : 'none';
+});
+
+addConfigBtn.addEventListener('click', () => addConfigRow(8, 200));
+
+configRows.addEventListener('click', (e) => {
+  if (e.target.classList.contains('cfg-remove')) {
+    e.target.closest('.config-row').remove();
+  }
+});
+
+function runConfigTrials(k, n) {
+  const overflow = t => t === 'wolf' || t === 'solo';
+  const nonUserCount = 16 - k;
+  let nonUserHits = 0, userHits = 0;
+
+  for (let t = 0; t < n; t++) {
+    const order = Array.from({ length: 16 }, (_, i) => i);
+    order.sort(() => Math.random() - 0.5);
+    const userSet = new Set(order.slice(0, k));
+    const trialPlayers = Array.from({ length: 16 }, (_, i) => {
+      const isUser = userSet.has(i);
+      const targets = isUser ? pickRandomTargets() : [];
+      const effectivenessMap = {};
+      targets.forEach(tg => { effectivenessMap[tg] = randomEffectiveness(); });
+      return { talisman: isUser, targets, effectivenessMap };
+    });
+    const orderedPlayers = [...trialPlayers.filter(p => !p.talisman), ...trialPlayers.filter(p => p.talisman)];
+
+    const localCounts = {};
+    ROLES.forEach(r => localCounts[r.name] = r.count);
+    let gameNonUserHits = 0, gameUserHits = 0;
+    orderedPlayers.forEach(player => {
+      const { withRanges, total } = computeWeights(player, localCounts);
+      const r = Math.random() * total;
+      const winner = withRanges.find(w => r >= w.start && r < w.end) || withRanges[withRanges.length - 1];
+      localCounts[winner.name] -= 1;
+      const hit = overflow(winner.team);
+      if (!player.talisman && hit) { nonUserHits++; gameNonUserHits++; }
+      if (player.talisman && hit) { userHits++; gameUserHits++; }
+    });
+    advancedGameLogs.push({
+      talismanUsers: k,
+      game: advancedGameLogs.filter(g => g.talismanUsers === k).length + 1,
+      nonUserHits: gameNonUserHits,
+      nonUserCount,
+      userHits: gameUserHits,
+      userCount: k
+    });
+  }
+
+  const nonUserSlots = nonUserCount * n;
+  const userSlots = k * n;
+  return {
+    talismanUsers: k,
+    nonUserCount,
+    simulations: n,
+    nonUserPct: nonUserSlots ? nonUserHits / nonUserSlots * 100 : 0,
+    userPct: userSlots ? userHits / userSlots * 100 : 0,
+    baseline: baselineRatePct
+  };
+}
+
+function renderAdvancedResults(results) {
+  advancedResults = results;
+  advancedResultsTbody.innerHTML = results.map(r => `
+    <tr>
+      <td>${r.talismanUsers}</td>
+      <td>${r.nonUserCount}</td>
+      <td>${r.simulations}</td>
+      <td>${r.baseline.toFixed(1)}%</td>
+      <td style="color:${deviationColor(r.nonUserPct, r.baseline)}">${r.nonUserPct.toFixed(1)}%</td>
+      <td style="color:${deviationColor(r.userPct, r.baseline)}">${r.userPct.toFixed(1)}%</td>
+    </tr>
+  `).join('');
+  advancedResultsPanel.style.display = 'block';
+
+  advancedRunsTbody.innerHTML = advancedGameLogs.map(g => `
+    <tr>
+      <td>${g.talismanUsers}</td>
+      <td>${g.game}</td>
+      <td>${g.nonUserHits}/${g.nonUserCount} (${g.nonUserCount ? Math.round(g.nonUserHits / g.nonUserCount * 100) : 0}%)</td>
+      <td>${g.userHits}/${g.userCount} (${g.userCount ? Math.round(g.userHits / g.userCount * 100) : 0}%)</td>
+    </tr>
+  `).join('');
+  advancedRunsPanel.style.display = 'block';
+}
+
+runAdvancedBtn.addEventListener('click', () => {
+  const rows = configRows.querySelectorAll('.config-row');
+  if (!rows.length) return;
+  advancedGameLogs = [];
+  const results = [];
+  rows.forEach(row => {
+    const k = Math.max(0, Math.min(16, parseInt(row.querySelector('.cfg-users').value) || 0));
+    const n = Math.max(1, Math.min(5000, parseInt(row.querySelector('.cfg-sims').value) || 1));
+    results.push(runConfigTrials(k, n));
+  });
+  renderAdvancedResults(results);
+});
+
+function downloadAdvancedPdf() {
+  if (!advancedResults.length) return;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape' });
+  doc.setFontSize(14);
+  doc.text('Talisman fairness — configuration comparison', 14, 16);
+  doc.setFontSize(9);
+  doc.text('Each row reshuffles a fresh random lobby per simulation, matching that row\'s talisman-user count.', 14, 22);
+  doc.autoTable({
+    startY: 28,
+    head: [['Talisman users', 'Non-users', 'Simulations', 'Baseline %', 'Non-user Wolf/Solo %', 'Talisman-user Wolf/Solo %']],
+    body: advancedResults.map(r => [
+      r.talismanUsers, r.nonUserCount, r.simulations,
+      r.baseline.toFixed(1) + '%', r.nonUserPct.toFixed(1) + '%', r.userPct.toFixed(1) + '%'
+    ]),
+    styles: { fontSize: 9 },
+    headStyles: { fillColor: [74, 58, 167] }
+  });
+
+  const secondTableY = doc.lastAutoTable.finalY + 12;
+  doc.setFontSize(11);
+  doc.text('Every individual run across all configurations', 14, secondTableY);
+  doc.autoTable({
+    startY: secondTableY + 4,
+    head: [['Talisman users', 'Game #', 'Non-user Wolf/Solo', 'Talisman-user Wolf/Solo']],
+    body: advancedGameLogs.map(g => [
+      g.talismanUsers,
+      g.game,
+      `${g.nonUserHits}/${g.nonUserCount} (${g.nonUserCount ? Math.round(g.nonUserHits / g.nonUserCount * 100) : 0}%)`,
+      `${g.userHits}/${g.userCount} (${g.userCount ? Math.round(g.userHits / g.userCount * 100) : 0}%)`
+    ]),
+    styles: { fontSize: 8 },
+    headStyles: { fillColor: [74, 58, 167] }
+  });
+
+  doc.save('talisman-config-comparison.pdf');
+}
+downloadAdvancedPdfBtn.addEventListener('click', downloadAdvancedPdf);
+
+addConfigRow(1, 200);
+addConfigRow(6, 200);
+
+talismanCountEl.addEventListener('input', () => { talismanCountVal.textContent = talismanCountEl.value; });
+talismanCountEl.addEventListener('change', () => { setup(); });
+startBtn.addEventListener('click', () => {
+  rerunWithCurrentConfig();
+  startAssignment();
+});
+
+setup();
+</script>
+</body>
+</html>
